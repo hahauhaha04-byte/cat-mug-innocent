@@ -39,10 +39,16 @@ HALO = (252, 209, 84)
 buf = bytearray(W * W * 3)
 
 
+_color_cache = {}
+
+
 def put(x, y, color):
     if 0 <= x < W and 0 <= y < W:
         i = (y * W + x) * 3
-        buf[i:i + 3] = bytes(color)
+        packed = _color_cache.get(color)
+        if packed is None:
+            packed = _color_cache[color] = bytes(color)
+        buf[i:i + 3] = packed
 
 
 def s(v):
@@ -202,8 +208,6 @@ def cat():
     # tail curled around the front, tip suspiciously near the spill
     curve([(590, 860), (665, 905), (610, 955), (470, 965), (360, 950)],
           30, FUR)
-    curve([(590, 860), (665, 905), (610, 955), (470, 965), (360, 950)],
-          30, FUR)
     for x, y in ((640, 895), (585, 940), (490, 958)):
         ellipse(x, y, 13, 26, FUR_DARK, rot=0.7)
     ellipse(352, 948, 30, 24, FUR_LIGHT)          # tail tip
@@ -293,6 +297,8 @@ def write_png(path, pixels):
            chunk(b"IHDR", struct.pack(">IIBBBBB", OUT, OUT, 8, 2, 0, 0, 0)) +
            chunk(b"IDAT", zlib.compress(bytes(raw), 9)) +
            chunk(b"IEND", b""))
+    if len(png) > 1024 * 1024:
+        raise ValueError("entry.png exceeds the 1 MiB limit")
     with open(path, "wb") as handle:
         handle.write(png)
 
@@ -302,7 +308,7 @@ def main():
     spill_and_mug()
     cat()
     sparkles()
-    output_dir = os.environ.get("MAKEFUN_OUTPUT_DIR", "/output")
+    output_dir = os.environ.get("MAKEFUN_OUTPUT_DIR") or "/output"
     os.makedirs(output_dir, exist_ok=True)
     write_png(os.path.join(output_dir, "entry.png"), downsample())
 
